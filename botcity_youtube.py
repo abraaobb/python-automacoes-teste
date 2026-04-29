@@ -1,5 +1,3 @@
-import os
-
 from botcity.web import Browser, By, WebBot
 from webdriver_manager.chrome import ChromeDriverManager
 
