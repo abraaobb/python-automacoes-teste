@@ -10,7 +10,7 @@ dependencies = [
     "chromedrivermanager>=0.0.1",
     "pyautogui>=0.9.54",
     "requests>=2.33.1",
-    "selenium>=4.43.0",
+    "selenium<4.20.0",
     "setuptools>=82.0.1",
     "undetected-chromedriver>=3.5.5",
     "webdriver-manager>=4.0.2",

@@ -1,73 +1,80 @@
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
-from botcity.web import WebBot, Browser
+import os
+
+from botcity.web import Browser, By, WebBot
+from webdriver_manager.chrome import ChromeDriverManager
 
 
-class YouTubeBot(WebBot):
-    def action(self, execution=None):
-        # Configuração do browser
+class YouTubeScraperBot(WebBot):
+    def __init__(self):
+        super().__init__()
         self.browser = Browser.CHROME
-        self.headless = False
+        self.driver_path = ChromeDriverManager().install()
 
-        # Abre o vídeo direto
-        url = "https://www.youtube.com/watch?v=UdmAiWIyG7I"
+    def get_element_text(self, selector, by=By.CSS_SELECTOR):
+        """Helper para buscar texto com tratamento de erro."""
+        try:
+            element = self.find_element(selector, by)
+            return element.text
+        except Exception:
+            return "Não encontrado"
+
+    def scrape(self, url):
         self.browse(url)
+        # O BotCity tem um sistema de espera inteligente, mas
+        # um pequeno delay ajuda a estabilizar o carregamento dinâmico
+        self.wait(5000)
 
-        wait = WebDriverWait(self.driver, 20)
-
-        # 🎯 Título
-        title = wait.until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "h1 yt-formatted-string"))
-        ).text
-
-        # 🎯 Canal
-        channel = wait.until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "#channel-name a"))
-        ).text
-
-        # 🎯 Views
         try:
-            views = wait.until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "//span[contains(text(),'views')]")
+            # Título
+            titulo = self.get_element_text(
+                "//h1[contains(@class, 'ytd-watch-metadata')]", By.XPATH
+            )
+
+            # Canal
+            canal = self.get_element_text(
+                "ytd-channel-name yt-formatted-string#text a", By.CSS_SELECTOR
+            )
+
+            # Inscritos (usando get_attribute como antes)
+            try:
+                inscritos = self.find_element("owner-sub-count", By.ID).get_attribute(
+                    "aria-label"
                 )
-            ).text
-        except Exception:
-            views = "Não encontrado"
+            except:
+                inscritos = "Não encontrado"
 
-        # 🎯 Likes (instável)
-        try:
-            likes = wait.until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "(//button[contains(@aria-label,'like')])[1]")
+            # Views (usando o execute_script via driver da BotCity)
+            views = (
+                self.driver.execute_script(
+                    "return document.querySelector('span.view-count, .view-count, #info-text span')?.innerText"
                 )
-            ).text
-        except Exception:
-            likes = "Não encontrado"
+                or "Não encontrado"
+            )
 
-        # 🎯 Inscritos
-        try:
-            subscribers = wait.until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "#owner-sub-count"))
-            ).text
-        except Exception:
-            subscribers = "Não encontrado"
+            if views == "Não encontrado":
+                try:
+                    views_el = self.find_element(
+                        "//div[@id='info']//span[contains(text(), 'visualizações')]",
+                        By.XPATH,
+                    )
+                    views = views_el.text
+                except:
+                    pass
 
-        data = {
-            "titulo": title,
-            "canal": channel,
-            "views": views,
-            "likes": likes,
-            "inscritos": subscribers,
-        }
+            return {
+                "titulo": titulo,
+                "canal": canal,
+                "inscritos": inscritos,
+                "views": views,
+            }
 
-        print(data)
-
-    def not_found(self, label):
-        print(f"Elemento não encontrado: {label}")
+        except Exception as e:
+            return f"Erro na extração: {e}"
+        finally:
+            self.stop_browser()
 
 
 if __name__ == "__main__":
-    bot = YouTubeBot()
-    bot.run()
+    bot = YouTubeScraperBot()
+    data = bot.scrape("https://www.youtube.com/watch?v=UdmAiWIyG7I")
+    print(data)
